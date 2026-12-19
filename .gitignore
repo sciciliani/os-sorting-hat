@@ -1,0 +1,9 @@
+.DS_Store
+
+# Arduino
+build/
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate

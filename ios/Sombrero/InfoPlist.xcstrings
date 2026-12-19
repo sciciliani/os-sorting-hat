@@ -1,0 +1,23 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSBluetoothAlwaysUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sombrero uses Bluetooth to connect to the hat and make it talk."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sombrero usa Bluetooth para conectarse con el sombrero y hacerlo hablar."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

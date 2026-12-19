@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sombrero Seleccionador</title>
+<style>
+:root{
+  --fondo:#1a1026; --panel:#271a38; --borde:#46325f; --texto:#f3ecdc; --suave:#b9a9cc;
+  --oro:#e0b04a; --verde:#4fae7b; --rojo:#e07a6c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding:24px max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+main{max-width:560px;margin:0 auto;display:grid;gap:20px}
+h1{font:600 28px/1.15 Georgia,"Times New Roman",serif;margin:0;color:var(--oro);text-wrap:balance}
+h2{font:600 17px/1.3 system-ui,sans-serif;margin:0}
+p{margin:0}
+.suave{color:var(--suave);font-size:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+button,.archivo{font:inherit;font-weight:600;color:var(--texto);background:var(--panel);border:1px solid var(--borde);
+  border-radius:10px;min-height:44px;padding:9px 16px;cursor:pointer;text-align:center}
+button:hover:not(:disabled),.archivo:hover{border-color:var(--oro)}
+button:focus-visible,input:focus-visible,summary:focus-visible,.archivo:focus-within{outline:2px solid var(--oro);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.principal{background:var(--oro);border-color:var(--oro);color:#241605}
+.botones{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.botones button{min-height:84px;font:600 19px/1.2 Georgia,"Times New Roman",serif;border-width:2px;overflow-wrap:anywhere;
+  background:var(--c,#4a3368);border-color:transparent}
+#frases button{min-height:60px;font-size:17px}
+.botones button.sonando{border-color:var(--oro);box-shadow:0 0 0 3px rgba(224,176,74,.35)}
+.control{display:grid;gap:6px}
+section.control{gap:10px}
+.fila{display:flex;justify-content:space-between;align-items:center;gap:12px}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--oro)}
+output{font-variant-numeric:tabular-nums}
+.panel{display:grid;gap:20px}
+details{border-top:1px solid var(--borde);padding-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details>div{display:grid;gap:14px;padding-top:10px}
+ul{list-style:none;margin:0;padding:0;display:grid}
+li{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--borde)}
+li .nombre{overflow-wrap:anywhere}
+li .acciones{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+li button,li .archivo{font-size:14px;padding:9px 12px}
+li .borrar{color:var(--rojo)}
+li form{grid-column:1/-1;display:flex;gap:8px}
+li form input{flex:1;min-width:0}
+input[type=text]{font:inherit;color:var(--texto);background:#150c20;border:1px solid var(--borde);border-radius:10px;padding:9px 12px;min-height:44px}
+.archivo{display:inline-flex;align-items:center;justify-content:center;position:relative}
+.archivo input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.archivo.apagado{opacity:.45;pointer-events:none}
+select{font:inherit;color:var(--texto);background:#150c20;border:1px solid var(--borde);border-radius:10px;padding:9px 12px;min-height:44px;width:100%}
+select:focus-visible{outline:2px solid var(--oro);outline-offset:2px}
+.interruptor{min-height:44px;cursor:pointer;font-weight:600}
+.interruptor input{appearance:none;flex:none;width:52px;height:30px;margin:0;border-radius:15px;background:#4a3d5a;position:relative;cursor:pointer;transition:background .15s}
+.interruptor input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--texto);transition:transform .15s}
+.interruptor input:checked{background:var(--verde)}
+.interruptor input:checked::after{transform:translateX(22px)}
+.interruptor input:disabled{opacity:.45}
+@media(prefers-reduced-motion:reduce){.interruptor input,.interruptor input::after{transition:none}}
+progress{width:100%;height:10px;accent-color:var(--verde)}
+.aviso{border:1px solid var(--borde);border-left:4px solid var(--oro);border-radius:8px;padding:12px 14px;background:var(--panel)}
+.aviso.error{border-left-color:var(--rojo)}
+.aviso.bien{border-left-color:var(--verde)}
+#registro{margin:0;max-height:200px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--suave);white-space:pre-wrap;overflow-wrap:anywhere}
+#transferencia{position:sticky;top:0;z-index:1;background:var(--fondo);padding:12px 0;border-bottom:1px solid var(--borde)}
+@media(max-width:560px){li{grid-template-columns:1fr}li .acciones{justify-content:flex-start}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Sombrero Seleccionador</h1>
+      <p class="suave" id="estado" role="status">Sin conectar</p>
+    </div>
+    <button id="conectar" class="principal">Conectar</button>
+  </header>
+
+  <div id="aviso" class="aviso" role="alert" hidden></div>
+
+  <div id="transferencia" class="control" hidden>
+    <div class="fila"><span id="tTexto"></span><output id="tPorcentaje">0%</output></div>
+    <progress id="tBarra" max="100" value="0" aria-labelledby="tTexto"></progress>
+    <div class="fila"><span class="suave">No cierres esta página.</span><button id="cancelar">Cancelar</button></div>
+  </div>
+
+  <div id="panel" class="panel" hidden>
+    <section class="control" id="casasCaja"><h2>Casas</h2><div id="casas" class="botones"></div></section>
+    <section class="control" id="frasesCaja"><h2>Frases</h2><div id="frases" class="botones"></div></section>
+    <p id="vacio" class="suave" hidden>No hay frases cargadas. Agregá la primera en “Editar frases”.</p>
+    <button id="parar" disabled>Callar</button>
+
+    <div class="control">
+      <div class="fila"><label for="vol"><h2>Volumen</h2></label><output id="volN">40</output></div>
+      <input type="range" id="vol" min="0" max="100" step="1" value="40">
+    </div>
+
+    <label class="fila interruptor" id="bocaCaja" hidden>
+      <span>Mover la boca al hablar</span><input type="checkbox" id="boca" role="switch">
+    </label>
+
+    <details>
+      <summary>Editar frases</summary>
+      <div>
+        <p class="suave" id="espacio"></p>
+        <label class="archivo" id="agregarCaja">Agregar audios<input type="file" id="agregar" accept="audio/*,.mp3,.wav,.m4a" multiple></label>
+        <ul id="lista"></ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>Boca</summary>
+      <div>
+        <div class="control">
+          <div class="fila"><label for="motor">Fuerza del motor</label><output id="motorN">60</output></div>
+          <input type="range" id="motor" min="0" max="100" step="1" value="60">
+        </div>
+        <div class="control" id="variaCaja" hidden>
+          <div class="fila"><label for="varia">Variación de velocidad</label><output id="variaN">50</output></div>
+          <input type="range" id="varia" min="0" max="100" step="1" value="50">
+          <p class="suave">En 0 se mueve siempre a la misma velocidad.</p>
+        </div>
+        <button id="probar">Mover 1 segundo</button>
+      </div>
+    </details>
+
+    <details id="botonCaja" hidden>
+      <summary>Botón del sombrero</summary>
+      <div>
+        <div class="control">
+          <label for="boton">Al apretarlo dice</label>
+          <select id="boton"></select>
+        </div>
+        <p class="suave">Si lo apretás mientras habla, se calla.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Firmware</summary>
+      <div>
+        <p>Versión instalada: <strong id="version">–</strong></p>
+        <p class="suave">Elegí el archivo .bin del sombrero. Tarda unos minutos y las frases no se borran. Si algo sale mal, sigue funcionando la versión anterior.</p>
+        <label class="archivo" id="firmwareCaja">Actualizar firmware<input type="file" id="firmware" accept=".bin"></label>
+      </div>
+    </details>
+
+    <details>
+      <summary>Registro</summary>
+      <div><pre id="registro"></pre></div>
+    </details>
+  </div>
+</main>
+
+<script>
+"use strict";
+/* ==== FORMATO (tambien lo usa el generador de audios.h) ==== */
+const HZ = 22050;
+const PASOS = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
+const SALTOS = [-1,-1,-1,-1,2,4,6,8];
+
+// Nombre en UTF-8 de hasta 31 bytes, sin partir una letra al medio
+function nombreEnBytes(nombre) {
+  let out = new Uint8Array(0);
+  for (const letra of nombre.normalize("NFC").replace(/\s+/g, " ").trim()) {
+    const b = new TextEncoder().encode(letra);
+    if (out.length + b.length > 31) break;
+    const mas = new Uint8Array(out.length + b.length);
+    mas.set(out); mas.set(b, out.length); out = mas;
+  }
+  return out;
+}
+
+// PCM de 16 bits -> cabecera de 48 bytes + IMA ADPCM
+function armarSonido(nombre, pcm) {
+  const salida = new Uint8Array(48 + Math.ceil(pcm.length / 2));
+  const v = new DataView(salida.buffer);
+  salida.set([0x53, 0x4e, 0x44, 0x31]);  // "SND1"
+  v.setUint32(4, HZ, true);
+  v.setUint32(8, pcm.length, true);
+  salida.set(nombreEnBytes(nombre), 12);
+  let valor = 0, indice = 0;
+  for (let i = 0; i < pcm.length; i++) {
+    const paso = PASOS[indice];
+    let d = pcm[i] - valor, n = 0;
+    if (d < 0) { n = 8; d = -d; }
+    let dif = paso >> 3;
+    if (d >= paso) { n |= 4; d -= paso; dif += paso; }
+    if (d >= paso >> 1) { n |= 2; d -= paso >> 1; dif += paso >> 1; }
+    if (d >= paso >> 2) { n |= 1; dif += paso >> 2; }
+    valor = Math.max(-32768, Math.min(32767, valor + (n & 8 ? -dif : dif)));
+    indice = Math.max(0, Math.min(88, indice + SALTOS[n & 7]));
+    salida[48 + (i >> 1)] |= i & 1 ? n << 4 : n;
+  }
+  return salida;
+}
+/* ==== FIN FORMATO ==== */
+
+const SERVICIO = "5a0e0001-7c1b-4d3e-9b52-6f1d2c8e4a10";
+const COMANDO  = "5a0e0002-7c1b-4d3e-9b52-6f1d2c8e4a10";
+const ESTADO   = "5a0e0003-7c1b-4d3e-9b52-6f1d2c8e4a10";
+const DATOS    = "5a0e0004-7c1b-4d3e-9b52-6f1d2c8e4a10";
+const FIRMWARE_MAX = 1310720;
+const COLORES = {gryffindor: "#8c2430", hufflepuff: "#8a6410", ravenclaw: "#27478c", slytherin: "#1f6b47"};
+const ERRORES = {
+  "bad phrase": "Esa frase ya no está en el sombrero.",
+  "no space": "No entra: borrá alguna frase o usá un audio más corto.",
+  "storage": "No se pudo escribir en la memoria del sombrero.",
+  "corrupt upload": "El archivo llegó dañado, así que no se cambió nada. Probá de nuevo.",
+  "bad sound": "El sombrero no reconoció el audio.",
+  "bad firmware": "El sombrero rechazó el firmware y sigue con la versión anterior.",
+  "firmware too big": "El firmware no entra en la memoria.",
+  "timeout": "La transferencia se cortó. No se cambió nada, probá de nuevo.",
+  "busy": "Esperá a que termine la transferencia."
+};
+const $ = id => document.getElementById(id);
+
+let equipo = null, cComando = null, cDatos = null;
+let frases = [], sonando = 0, ocupado = false, cancelado = false, actualizando = false;
+let accionBoton = "HOUSE";
+let resto = "", listaNueva = null, listaCantidad = 0;
+let esperas = [];
+const texto = new TextDecoder();
+let decodificador = new TextDecoder();
+
+function avisar(msg, tipo = "") {
+  $("aviso").hidden = !msg;
+  $("aviso").textContent = msg || "";
+  $("aviso").className = "aviso " + tipo;
+  if (msg) $("aviso").scrollIntoView({block: "nearest"});
+}
+function anotar(s) {
+  const r = $("registro");
+  r.textContent = (r.textContent + s + "\n").slice(-6000);
+  r.scrollTop = r.scrollHeight;
+}
+
+/* ---------- Bluetooth ---------- */
+// Web Bluetooth admite una operacion por vez: van en fila
+let fila = Promise.resolve();
+function enFila(f) {
+  const p = fila.then(f);
+  fila = p.catch(() => {});
+  return p;
+}
+function mandar(cmd) {
+  anotar("> " + cmd);
+  return enFila(() => cComando.writeValueWithResponse(new TextEncoder().encode(cmd)));
+}
+const pedir = cmd => mandar(cmd).catch(e => avisar("No se pudo enviar la orden: " + e.message, "error"));
+
+// Espera una linea que cumpla la condicion; un ERR o un corte la rechazan
+function esperar(empieza, ms) {
+  return new Promise((ok, mal) => {
+    const e = {empieza, ok, mal};
+    e.reloj = setTimeout(() => { esperas = esperas.filter(x => x !== e); mal(new Error("El sombrero no respondió.")); }, ms);
+    esperas.push(e);
+  });
+}
+function soltarEsperas(error) {
+  const todas = esperas; esperas = [];
+  for (const e of todas) { clearTimeout(e.reloj); e.mal(error); }
+}
+
+async function conectar() {
+  avisar("");
+  if (!navigator.bluetooth) {
+    avisar("Este navegador no permite usar Bluetooth. Abrí la página con Chrome o Edge en la computadora o en Android. En iPhone, con la app Bluefy.", "error");
+    return;
+  }
+  try {
+    if (!equipo) {
+      equipo = await navigator.bluetooth.requestDevice({filters: [{services: [SERVICIO]}]});
+      equipo.addEventListener("gattserverdisconnected", alDesconectar);
+    }
+    $("conectar").disabled = true;
+    $("estado").textContent = "Conectando…";
+    await enlazar();
+  } catch (e) {
+    const cancelo = e.name === "NotFoundError";
+    if (equipo && equipo.gatt.connected) equipo.gatt.disconnect();
+    equipo = null;
+    mostrarConexion(false);
+    if (!cancelo) avisar("No se pudo conectar. Verificá que el sombrero esté encendido y cerca, y probá de nuevo. (" + e.message + ")", "error");
+  }
+}
+
+async function enlazar() {
+  const gatt = await equipo.gatt.connect();
+  const servicio = await gatt.getPrimaryService(SERVICIO);
+  cComando = await servicio.getCharacteristic(COMANDO);
+  cDatos = await servicio.getCharacteristic(DATOS);
+  const cEstado = await servicio.getCharacteristic(ESTADO);
+  resto = ""; decodificador = new TextDecoder(); fila = Promise.resolve();
+  cEstado.oncharacteristicvaluechanged = e => recibir(e.target.value);
+  await cEstado.startNotifications();
+  const hola = esperar("HELLO SortingHat", 6000);
+  hola.catch(() => {});
+  await mandar("HELLO");
+  await hola;
+  mostrarConexion(true);
+}
+
+function alDesconectar() {
+  soltarEsperas(new Error("Se cortó la conexión."));
+  mostrarConexion(false);
+  if (!actualizando && !ocupado) avisar("Se cortó la conexión con el sombrero.", "error");
+}
+
+function mostrarConexion(si) {
+  $("conectar").disabled = false;
+  $("conectar").textContent = si ? "Desconectar" : "Conectar";
+  $("conectar").className = si ? "" : "principal";
+  $("estado").textContent = si ? "Conectado" : "Sin conectar";
+  $("panel").hidden = !si;
+}
+
+$("conectar").onclick = () => {
+  if (equipo && equipo.gatt.connected) {
+    const e = equipo;
+    e.removeEventListener("gattserverdisconnected", alDesconectar);
+    equipo = null;
+    soltarEsperas(new Error("Desconectado."));
+    e.gatt.disconnect();
+    mostrarConexion(false);
+  } else conectar();
+};
+
+/* ---------- Respuestas ---------- */
+function recibir(vista) {
+  resto += decodificador.decode(vista, {stream: true});
+  let i;
+  while ((i = resto.indexOf("\n")) >= 0) {
+    const linea = resto.slice(0, i);
+    resto = resto.slice(i + 1);
+    if (linea) leer(linea);
+  }
+}
+
+function leer(linea) {
+  anotar("< " + linea);
+  const p = linea.split(" ");
+  const n = Number(p[1]);
+  switch (p[0]) {
+    case "HELLO": $("version").textContent = p[2] || "?"; break;
+    case "VOL": if (!moviendo.vol) ponerControl("vol", n); break;
+    case "MOTOR": if (!moviendo.motor) ponerControl("motor", n); break;
+    case "VARY": $("variaCaja").hidden = false; if (!moviendo.varia) ponerControl("varia", n); break;
+    case "MOUTH": $("boca").checked = n === 1; $("bocaCaja").hidden = false; break;
+    case "BUTTON": accionBoton = p[1]; $("botonCaja").hidden = false; dibujarAccion(); break;
+    case "PRESSED": avisar("Botón presionado", "bien"); break;
+    case "SPACE": mostrarEspacio(n, Number(p[2])); break;
+    case "LIST": listaNueva = []; listaCantidad = n; cerrarLista(); break;
+    case "PHRASE":
+      if (listaNueva) { listaNueva.push({id: n, nombre: p.slice(2).join(" ")}); cerrarLista(); }
+      break;
+    case "PLAYING": sonando = n; dibujarSonando(); break;
+    case "IDLE": sonando = 0; dibujarSonando(); break;
+  }
+  if (p[0] === "ERR") {
+    const msg = ERRORES[p.slice(1).join(" ")] || "El sombrero respondió: " + linea;
+    if (esperas.length) soltarEsperas(new Error(msg)); else avisar(msg, "error");
+    return;
+  }
+  const e = esperas.find(x => linea.startsWith(x.empieza));
+  if (e) { esperas = esperas.filter(x => x !== e); clearTimeout(e.reloj); e.ok(linea); }
+}
+
+function cerrarLista() {
+  if (listaNueva.length < listaCantidad) return;
+  frases = listaNueva; listaNueva = null;
+  dibujarFrases();
+}
+
+/* ---------- Pantalla ---------- */
+const casaDe = nombre => Object.keys(COLORES).find(k => nombre.toLowerCase().includes(k));
+function botonFrase(f) {
+  const b = document.createElement("button");
+  b.textContent = f.nombre; b.dataset.id = f.id; b.disabled = ocupado;
+  const c = casaDe(f.nombre);
+  if (c) b.style.setProperty("--c", COLORES[c]);
+  b.onclick = () => { avisar(""); pedir("PLAY " + f.id); };
+  return b;
+}
+
+function dibujarFrases() {
+  const casas = frases.filter(f => casaDe(f.nombre)), otras = frases.filter(f => !casaDe(f.nombre));
+  $("casas").replaceChildren(...casas.map(botonFrase));
+  $("frases").replaceChildren(...otras.map(botonFrase));
+  $("casasCaja").hidden = !casas.length;
+  $("frasesCaja").hidden = !otras.length;
+  dibujarAccion();
+  $("vacio").hidden = frases.length > 0;
+  $("lista").replaceChildren(...frases.map(itemEdicion));
+  dibujarSonando();
+}
+
+function dibujarAccion() {
+  const opciones = [["HOUSE", "Una de las cuatro casas al azar"], ["RANDOM", "Cualquier frase al azar"],
+    ...frases.map(f => [String(f.id), f.nombre]), ["OFF", "Nada"]];
+  $("boton").replaceChildren(...opciones.map(([v, t]) => new Option(t, v)));
+  $("boton").value = accionBoton;
+}
+
+function dibujarSonando() {
+  for (const b of document.querySelectorAll(".botones button")) {
+    const si = Number(b.dataset.id) === sonando;
+    b.classList.toggle("sonando", si);
+    b.setAttribute("aria-pressed", si);
+  }
+  $("parar").disabled = !sonando || ocupado;
+}
+
+function boton(txt, alTocar, clase = "") {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = txt; b.className = clase; b.onclick = alTocar; b.disabled = ocupado;
+  return b;
+}
+
+function itemEdicion(f) {
+  const li = document.createElement("li");
+  const nombre = document.createElement("span");
+  nombre.className = "nombre"; nombre.textContent = f.nombre;
+  const acciones = document.createElement("div");
+  acciones.className = "acciones";
+
+  const cambiar = document.createElement("label");
+  cambiar.className = "archivo" + (ocupado ? " apagado" : "");
+  cambiar.textContent = "Cambiar audio";
+  const archivo = document.createElement("input");
+  archivo.type = "file"; archivo.accept = "audio/*,.mp3,.wav,.m4a"; archivo.disabled = ocupado;
+  archivo.setAttribute("aria-label", "Cambiar audio de " + f.nombre);
+  archivo.onchange = () => { if (archivo.files[0]) subirFrases([archivo.files[0]], f); };
+  cambiar.append(archivo);
+
+  const borrar = boton("Borrar", () => {
+    if (borrar.dataset.seguro) { pedir("DEL " + f.id); return; }
+    borrar.dataset.seguro = "1"; borrar.textContent = "¿Borrar?";
+    setTimeout(() => { delete borrar.dataset.seguro; borrar.textContent = "Borrar"; }, 3000);
+  }, "borrar");
+
+  acciones.append(cambiar, boton("Renombrar", () => {
+    if (li.querySelector("form")) { li.querySelector("form").remove(); return; }
+    const form = document.createElement("form");
+    const campo = document.createElement("input");
+    campo.type = "text"; campo.value = f.nombre; campo.maxLength = 31; campo.setAttribute("aria-label", "Nombre nuevo");
+    const ok = document.createElement("button");
+    ok.className = "principal"; ok.textContent = "Guardar";
+    form.append(campo, ok);
+    form.onsubmit = ev => {
+      ev.preventDefault();
+      const limpio = texto.decode(nombreEnBytes(campo.value));
+      if (limpio) pedir("NAME " + f.id + " " + limpio);
+    };
+    li.append(form); campo.select();
+  }), borrar);
+  li.append(nombre, acciones);
+  return li;
+}
+
+function mostrarEspacio(usado, total) {
+  // Se reserva un margen de 16 KB, igual que en el firmware
+  const s = Math.max(0, Math.floor((total - usado - 16384) / (HZ / 2)));
+  $("espacio").textContent = "Quedan unos " + s + " segundos libres.";
+}
+
+/* ---------- Volumen y motor ---------- */
+// Mientras se arrastra manda solo el ultimo valor, sin acumular ordenes
+const moviendo = {vol: false, motor: false, varia: false};
+function ponerControl(id, n) { $(id).value = n; $(id + "N").textContent = n; }
+for (const [id, orden] of [["vol", "VOL"], ["motor", "MOTOR"], ["varia", "VARY"]]) {
+  let enviando = false, pendiente = null;
+  $(id).oninput = async () => {
+    const v = $(id).value;
+    $(id + "N").textContent = v;
+    pendiente = v;
+    if (enviando) return;
+    enviando = moviendo[id] = true;
+    while (pendiente !== null) {
+      const x = pendiente; pendiente = null;
+      await pedir(orden + " " + x);
+    }
+    enviando = false;
+    setTimeout(() => { if (!enviando) moviendo[id] = false; }, 300);
+  };
+}
+$("boca").onchange = () => pedir("MOUTH " + ($("boca").checked ? 1 : 0));
+$("boton").onchange = () => pedir("BUTTON " + $("boton").value);
+$("parar").onclick = () => pedir("STOP");
+$("probar").onclick = () => pedir("TESTMOTOR");
+
+/* ---------- Subidas ---------- */
+function ponerOcupado(si) {
+  ocupado = si;
+  $("transferencia").hidden = !si;
+  for (const id of ["vol", "motor", "varia", "boca", "boton", "probar", "agregar", "firmware", "conectar"]) $(id).disabled = si;
+  for (const id of ["agregarCaja", "firmwareCaja"]) $(id).classList.toggle("apagado", si);
+  dibujarFrases();
+}
+function progreso(txt, parte) {
+  $("tTexto").textContent = txt;
+  const p = Math.round(parte * 100);
+  $("tBarra").value = p; $("tPorcentaje").textContent = p + "%";
+}
+$("cancelar").onclick = () => { cancelado = true; };
+
+// La app de iPhone puede no tener crypto.subtle; ahi se calcula a mano
+async function sha256(bytes) {
+  const hex = u => [...u].map(b => b.toString(16).padStart(2, "0")).join("");
+  if (globalThis.crypto && crypto.subtle) return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+  const K = [], H = [];
+  for (let n = 2; K.length < 64; n++) {  // raices de los primeros 64 primos
+    let primo = true;
+    for (let d = 2; d * d <= n; d++) if (n % d === 0) { primo = false; break; }
+    if (!primo) continue;
+    if (H.length < 8) H.push((n ** (1 / 2) % 1) * 2 ** 32 | 0);
+    K.push((n ** (1 / 3) % 1) * 2 ** 32 | 0);
+  }
+  const m = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64);
+  m.set(bytes); m[bytes.length] = 0x80;
+  const v = new DataView(m.buffer);
+  v.setUint32(m.length - 8, Math.floor(bytes.length / 2 ** 29));
+  v.setUint32(m.length - 4, bytes.length << 3);
+  const W = new Int32Array(64), r = (x, n) => x >>> n | x << 32 - n;
+  for (let o = 0; o < m.length; o += 64) {
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) { W[i] = v.getInt32(o + i * 4); continue; }
+      const a = W[i - 15], b = W[i - 2];
+      W[i] = W[i - 16] + (r(a, 7) ^ r(a, 18) ^ a >>> 3) + W[i - 7] + (r(b, 17) ^ r(b, 19) ^ b >>> 10);
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + (e & f ^ ~e & g) + K[i] + W[i] | 0;
+      const t2 = (r(a, 2) ^ r(a, 13) ^ r(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+      h = g; g = f; f = e; e = d + t1 | 0; d = c; c = b; b = a; a = t1 + t2 | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((x, i) => { H[i] = H[i] + x | 0; });
+  }
+  const out = new DataView(new ArrayBuffer(32));
+  H.forEach((x, i) => out.setInt32(i * 4, x));
+  return hex(new Uint8Array(out.buffer));
+}
+
+async function transferir(orden, bytes, titulo, final) {
+  const hash = await sha256(bytes);
+  const listo = esperar("SEND ", 10000);
+  listo.catch(() => {});
+  await mandar(orden + " " + bytes.length + " " + hash);
+  const bloque = Number((await listo).split(" ")[1]);
+  let corte = null;
+  const vigia = {empieza: "\0", ok() {}, mal: e => { corte = e; }};  // recibe los ERR de mitad de camino
+  esperas.push(vigia);
+  try {
+    for (let i = 0; i < bytes.length; i += bloque) {
+      if (corte) throw corte;
+      if (cancelado) { await mandar("ABORT"); throw new Error("Cancelado. No se cambió nada."); }
+      await enFila(() => cDatos.writeValueWithResponse(bytes.slice(i, i + bloque)));
+      progreso(titulo, Math.min(1, (i + bloque) / bytes.length));
+    }
+  } finally { esperas = esperas.filter(x => x !== vigia); }
+  if (corte) throw corte;
+  const fin = esperar(final, 20000);
+  fin.catch(() => {});
+  await mandar("DONE");
+  await fin;
+}
+
+// Cualquier audio que entienda el navegador -> mono, volumen parejo, sin silencios en las puntas
+async function convertir(archivo) {
+  const crudo = await archivo.arrayBuffer();
+  let audio;
+  try {
+    audio = await new OfflineAudioContext(1, 1, HZ).decodeAudioData(crudo);
+  } catch { throw new Error("No se pudo leer “" + archivo.name + "”. Probá con un MP3 o WAV."); }
+  const ctx = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * HZ)), HZ);
+  const fuente = ctx.createBufferSource(); fuente.buffer = audio;
+  const graves = ctx.createBiquadFilter(); graves.type = "highpass"; graves.frequency.value = 100;
+  fuente.connect(graves).connect(ctx.destination); fuente.start();
+  const x = (await ctx.startRendering()).getChannelData(0);
+
+  let pico = 0;
+  for (const s of x) pico = Math.max(pico, Math.abs(s));
+  if (pico < 0.001) throw new Error("“" + archivo.name + "” no tiene sonido.");
+  let a = 0, b = x.length;
+  while (a < b && Math.abs(x[a]) < pico * 0.02) a++;
+  while (b > a && Math.abs(x[b - 1]) < pico * 0.02) b--;
+  a = Math.max(0, a - HZ * 0.03 | 0); b = Math.min(x.length, b + HZ * 0.08 | 0);
+
+  let suma = 0;
+  for (let i = a; i < b; i++) suma += x[i] * x[i];
+  const ganancia = Math.min(0.16 / Math.sqrt(suma / (b - a)), 20);
+  const pcm = new Int16Array(b - a);
+  for (let i = a; i < b; i++) {
+    let s = x[i] * ganancia;
+    const m = Math.abs(s);
+    if (m > 0.6) s = Math.sign(s) * (0.6 + 0.3 * Math.tanh((m - 0.6) / 0.3));  // redondea los picos
+    pcm[i - a] = Math.round(s * 32767);
+  }
+  return pcm;
+}
+
+async function subirFrases(archivos, reemplaza) {
+  if (ocupado) return;
+  avisar(""); cancelado = false; ponerOcupado(true);
+  let hechas = 0;
+  try {
+    for (const a of archivos) {
+      const nombre = reemplaza ? reemplaza.nombre
+        : texto.decode(nombreEnBytes(a.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "))) || "Frase";
+      const titulo = "Subiendo " + nombre + (archivos.length > 1 ? " (" + (hechas + 1) + " de " + archivos.length + ")" : "");
+      progreso(titulo, 0);
+      const bytes = armarSonido(nombre, await convertir(a));
+      await transferir("PUT " + (reemplaza ? reemplaza.id : 0), bytes, titulo, "SAVED ");
+      hechas++;
+    }
+    avisar(hechas === 1 ? "Frase guardada en el sombrero." : hechas + " frases guardadas en el sombrero.", "bien");
+  } catch (e) {
+    avisar((hechas ? "Se guardaron " + hechas + " de " + archivos.length + ". " : "") + e.message, "error");
+  } finally { ponerOcupado(false); }
+}
+$("agregar").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) subirFrases(f); };
+
+function revisarFirmware(bytes) {
+  const marca = /SORTINGHAT-FW:([\w.]+);/.exec(new TextDecoder("latin1").decode(bytes));
+  if (bytes[0] !== 0xE9 || !marca) throw new Error("Ese archivo no es un firmware del sombrero.");
+  if (bytes.length > FIRMWARE_MAX) throw new Error("Ese archivo es la imagen completa para USB. Usá el que termina en .ino.bin.");
+  return marca[1];
+}
+
+// En iPhone el filtro por .bin puede dejar el archivo en gris; igual se revisa al elegirlo
+if (window.MagicArtsApp) $("firmware").removeAttribute("accept");
+$("firmware").onchange = async e => {
+  const archivo = e.target.files[0];
+  e.target.value = "";
+  if (!archivo || ocupado) return;
+  avisar(""); cancelado = false; ponerOcupado(true);
+  try {
+    const bytes = new Uint8Array(await archivo.arrayBuffer());
+    const version = revisarFirmware(bytes);
+    progreso("Subiendo firmware " + version, 0);
+    actualizando = true;
+    await transferir("FW", bytes, "Subiendo firmware " + version, "UPDATED");
+    progreso("Reiniciando el sombrero…", 1);
+    if (equipo.gatt.connected) await new Promise(r => { equipo.addEventListener("gattserverdisconnected", r, {once: true}); setTimeout(r, 8000); });
+    let conecto = false;
+    for (let i = 0; i < 12 && !conecto; i++) {
+      await new Promise(r => setTimeout(r, 2500));
+      try { await enlazar(); conecto = true; } catch {}
+    }
+    if (!conecto) avisar("El firmware se cargó, pero no pude volver a conectar. Tocá Conectar.", "");
+    else if ($("version").textContent === version) avisar("Firmware " + version + " instalado.", "bien");
+    else avisar("El sombrero volvió a la versión " + $("version").textContent + " porque la nueva no arrancó bien.", "error");
+  } catch (err) { avisar(err.message, "error"); }
+  finally { actualizando = false; ponerOcupado(false); if (!equipo || !equipo.gatt.connected) mostrarConexion(false); }
+};
+window.addEventListener("beforeunload", e => { if (ocupado) e.preventDefault(); });
+</script>
+</body>
+</html>
